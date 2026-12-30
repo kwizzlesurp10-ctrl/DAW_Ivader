@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: process.env.PORT ? parseInt(process.env.PORT, 10) : 3000,
       host: '0.0.0.0',
+      allowedHosts: ['sb-75btxtslx8v4.vercel.run'],
     },
     plugins: [react()],
     // NOTE: never `define` API keys here — anything defined is baked into the
