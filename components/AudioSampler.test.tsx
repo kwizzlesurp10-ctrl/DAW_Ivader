@@ -3,11 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { AudioSampler } from './AudioSampler';
 
 describe('AudioSampler', () => {
-  it('renders the audio sampler component', () => {
+  it('renders the audio file picker', () => {
     const mockOnAudioLoaded = vi.fn();
-    render(<AudioSampler onAudioLoaded={mockOnAudioLoaded} />);
-    
-    expect(screen.getByText(/AUDIO_SAMPLER/i)).toBeDefined();
+    const { container } = render(<AudioSampler onAudioLoaded={mockOnAudioLoaded} />);
+
+    expect(container.querySelector('input[type="file"][accept="audio/*"]')).toBeTruthy();
   });
 
   it('displays drag and drop area', () => {

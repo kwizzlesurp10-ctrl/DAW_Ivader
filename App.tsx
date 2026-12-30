@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Square, Wand2, Activity, Zap, Cpu, Sliders, Pause, Plus, Trash2, Copy, Music } from 'lucide-react';
+import { Play, Square, Wand2, Activity, Cpu, Sliders, Pause, Music, RotateCcw } from 'lucide-react';
 import { audioEngine } from './services/audioEngine';
 import { generateAudioFromText } from './services/textToAudioService';
 import { createGeneratedAudioTrack } from './lib/createGeneratedAudioTrack';
 import { loadSong, saveSong, exportSongToJson, importSongFromJson } from './services/storageService';
 import { useUndoRedo } from './hooks/useUndoRedo';
+import { useElementSize } from './hooks/useElementSize';
+import { useMediaQuery } from './hooks/useMediaQuery';
+import { useWindowLayout } from './hooks/useWindowLayout';
 import { isErr } from './lib/result';
+import type { PanelId } from './lib/windowLayout';
 import {
   addTrack as addTrackMutation,
   removeTrack as removeTrackMutation,
@@ -21,13 +25,12 @@ import {
   setBpm as setBpmMutation,
   setStepsPerPattern as setStepsPerPatternMutation,
   setSwing as setSwingMutation,
-  appendTrack as appendTrackMutation,
   createEmptySynthTrack,
   assignDrumPadClip,
   clearDrumPad,
   toggleDrumPadMuted,
 } from './lib/songMutations';
-import { SongData, Track, PlayState, createEmptyDrumPads } from './types';
+import { SongData, Track, PlayState, createEmptyDrumPads, type StepsPerPattern } from './types';
 import {
   MUSICGEN_MODEL_VERSIONS,
   type MusicGenModelVersion,
@@ -37,12 +40,13 @@ import {
   GENERATE_AUDIO_DURATION_MAX,
 } from './schemas/generateAudioSchema';
 import { Visualizer } from './components/Visualizer';
-import { Sequencer } from './components/Sequencer';
-import { Knob } from './components/Knob';
 import { AudioSampler } from './components/AudioSampler';
 import { LoopLibrary, type MusicLoop } from './components/LoopLibrary';
 import { DrumPadGrid } from './components/DrumPadGrid';
 import { HFGenerator } from './components/HFGenerator';
+import { SequencerPanel } from './components/SequencerPanel';
+import { SynthPanel } from './components/SynthPanel';
+import { WorkspaceCanvas } from './components/WorkspaceCanvas';
 
 function nextTrackId(): string {
   return 't' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
@@ -126,6 +130,19 @@ const App: React.FC = () => {
   const [modelVersion, setModelVersion] = useState<MusicGenModelVersion>(MUSICGEN_MODEL_VERSION_DEFAULT);
   const [generationDuration, setGenerationDuration] = useState<number>(GENERATE_AUDIO_DURATION_DEFAULT);
   const [samplerPreload, setSamplerPreload] = useState<{ url: string; name: string } | null>(null);
+
+  const [canvasRef, canvasSize] = useElementSize<HTMLDivElement>();
+  const isDesktopLayout = useMediaQuery('(min-width: 1024px)');
+  const {
+    layout: windowLayout,
+    order: windowOrder,
+    focusPanel,
+    movePanel,
+    resizePanel,
+    toggleCollapsed,
+    toggleMaximized,
+    resetLayout,
+  } = useWindowLayout(canvasSize);
 
   useEffect(() => {
     audioEngine.setSongData(song);
@@ -338,6 +355,23 @@ const App: React.FC = () => {
     setSong((prev) => setBpmMutation(prev, bpm));
   };
 
+  const setStepsPerPattern = (steps: StepsPerPattern) => {
+    setSong((prev) => setStepsPerPatternMutation(prev, steps));
+  };
+
+  const setSwing = (swing: number) => {
+    setSong((prev) => setSwingMutation(prev, swing));
+  };
+
+  const setWaveform = (type: Track['params']['waveform']) => {
+    if (!selectedTrack) return;
+    const next = setTrackWaveformMutation(song, selectedTrack.id, type);
+    if (!next) return;
+    setSong(() => next);
+    const trackIndex = next.tracks.findIndex((t) => t.id === selectedTrack.id);
+    if (trackIndex !== -1) audioEngine.updateTrackParams(trackIndex, next.tracks[trackIndex].params);
+  };
+
   const addTrack = () => {
     const newTrack = createEmptySynthTrack(nextTrackId(), 'NEW');
     setSong((prev) => addTrackMutation(prev, newTrack));
@@ -548,11 +582,76 @@ const App: React.FC = () => {
     );
   }
 
+  const workspacePanels: Record<PanelId, React.ReactNode> = {
+    visualizer: <Visualizer />,
+    sequencer: (
+      <SequencerPanel
+        song={song}
+        currentStep={currentStep}
+        selectedStep={selectedStep}
+        cancelStep={cancelStep}
+        selectedTrackId={selectedTrackId}
+        draggedTrackId={draggedTrackId}
+        dropTargetTrackId={dropTargetTrackId}
+        onSetStepsPerPattern={setStepsPerPattern}
+        onSetSwing={setSwing}
+        onAddTrack={addTrack}
+        onSelectTrack={setSelectedTrackId}
+        onStepSelect={setSelectedStep}
+        onStepToggle={handleStepToggle}
+        onMoveTrack={moveTrack}
+        onDuplicateTrack={duplicateTrack}
+        onRemoveTrack={removeTrack}
+        onToggleMute={setTrackMuted}
+        onToggleSolo={setTrackSolo}
+        onTrackDragStart={handleDragStart}
+        onTrackDragOver={handleDragOver}
+        onTrackDragLeave={handleDragLeave}
+        onTrackDrop={handleDrop}
+        onTrackDragEnd={handleDragEnd}
+      />
+    ),
+    drumpads: (
+      <DrumPadGrid
+        drumPads={song.drumPads}
+        stepsPerPattern={song.stepsPerPattern}
+        bpm={song.bpm}
+        currentStep={currentStep}
+        isPlaying={playState === PlayState.PLAYING}
+        onAssignLoop={handleDrumPadAssign}
+        onClearPad={handleDrumPadClear}
+        onToggleMute={handleDrumPadToggleMute}
+        onTriggerPad={handleDrumPadTrigger}
+      />
+    ),
+    sampler: <AudioSampler onAudioLoaded={handleAudioSamplerLoaded} preloadedAudio={samplerPreload} />,
+    synth: (
+      <SynthPanel
+        track={selectedTrack}
+        onAudition={() => void handleTriggerNote()}
+        onVolumeChange={(value) => {
+          if (selectedTrack) setTrackVolume(selectedTrack.id, value);
+        }}
+        onPanChange={(value) => {
+          if (selectedTrack) setTrackPan(selectedTrack.id, value);
+        }}
+        onParamChange={(param, value) => {
+          if (selectedTrack) updateTrackParam(selectedTrack.id, param, value);
+        }}
+        onWaveformChange={setWaveform}
+      />
+    ),
+    loops: (
+      <LoopLibrary loops={loops} onDeleteLoop={handleDeleteLoop} onDragStart={handleLoopDragStart} />
+    ),
+    hf: <HFGenerator />,
+  };
+
   return (
-    <div className="min-h-screen p-4 md:p-6 relative z-10 flex flex-col max-h-screen">
-      
-      {/* Header / Prompt Bar */}
-      <div className="max-w-[1400px] w-full mx-auto mb-6 flex flex-col md:flex-row gap-6 items-stretch shrink-0">
+    <div className="min-h-screen lg:flex lg:h-screen lg:flex-col lg:overflow-hidden p-3 md:p-4 relative z-10">
+
+      {/* Command deck — pinned chrome so prompt + transport stay reachable while windows move */}
+      <div className="w-full max-w-[1600px] mx-auto mb-3 flex shrink-0 flex-col items-stretch gap-3 md:flex-row">
         <div className="cyber-panel flex-1 flex flex-col p-1">
             <div className="flex items-center justify-between px-2 py-1 bg-[#39ff14]/10 mb-1">
                 <label className="text-[10px] text-[#39ff14] font-bold tracking-widest flex items-center gap-2">
@@ -563,18 +662,18 @@ const App: React.FC = () => {
                     <div className="w-2 h-2 bg-[#39ff14] rounded-full"></div>
                 </div>
             </div>
-            
+
             <div className="flex gap-2 p-2">
-                <input 
-                    type="text" 
+                <input
+                    type="text"
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     placeholder="Describe the music (e.g. 'Dark cyberpunk bassline, 128 BPM')"
-                    className="bg-black/50 border border-gray-800 flex-1 text-lg font-mono text-[#39ff14] placeholder-gray-700 px-4 py-2 focus:border-[#39ff14] focus:outline-none transition-colors"
+                    className="bg-black/50 border border-gray-800 flex-1 min-w-0 text-lg font-mono text-[#39ff14] placeholder-gray-700 px-4 py-2 focus:border-[#39ff14] focus:outline-none transition-colors"
                     onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
                     data-testid="generate-prompt-input"
                 />
-                <button 
+                <button
                     onClick={handleGenerate}
                     disabled={isGenerating}
                     className="bg-[#39ff14] text-black font-bold px-6 py-2 hover:bg-[#b026ff] hover:text-white transition-all duration-200 uppercase disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 clip-slant-right shadow-[0_0_15px_rgba(57,255,20,0.4)] hover:shadow-[0_0_20px_rgba(176,38,255,0.6)]"
@@ -620,8 +719,8 @@ const App: React.FC = () => {
                 </div>
             </div>
         </div>
-        
-        <div className="cyber-panel flex flex-wrap items-center gap-4 p-4 px-6 min-w-[320px] justify-between bg-black/80">
+
+        <div className="cyber-panel flex flex-wrap items-center gap-x-4 gap-y-3 p-3 px-5 min-w-[320px] justify-between bg-black/80">
             <div className="flex items-center gap-3">
                 <div className="text-center">
                     <div className="text-[10px] text-[#b026ff] tracking-widest mb-1">BPM</div>
@@ -661,7 +760,7 @@ const App: React.FC = () => {
             <div className="h-10 w-[1px] bg-gray-700"></div>
             <div className="flex gap-2">
                  {/* Stop Button */}
-                <button 
+                <button
                     onClick={handleStop}
                     className="w-12 h-12 flex items-center justify-center border-2 border-[#ff0055] text-[#ff0055] bg-black hover:bg-[#ff0055] hover:text-black transition-all duration-150 group"
                     title="STOP"
@@ -670,7 +769,7 @@ const App: React.FC = () => {
                 </button>
 
                  {/* Play Button */}
-                <button 
+                <button
                     onClick={handlePlay}
                     className={`w-12 h-12 flex items-center justify-center border-2 transition-all duration-150 ${playState === PlayState.PLAYING ? 'border-[#39ff14] bg-[#39ff14] text-black shadow-[0_0_15px_#39ff14]' : 'border-[#39ff14] text-[#39ff14] hover:bg-[#39ff14] hover:text-black'}`}
                     title="PLAY"
@@ -679,7 +778,7 @@ const App: React.FC = () => {
                 </button>
 
                  {/* Pause Button */}
-                <button 
+                <button
                     onClick={handlePause}
                     className={`w-12 h-12 flex items-center justify-center border-2 transition-all duration-150 ${playState === PlayState.PAUSED ? 'border-[#b026ff] bg-[#b026ff] text-black shadow-[0_0_15px_#b026ff]' : 'border-[#b026ff] text-[#b026ff] hover:bg-[#b026ff] hover:text-black'}`}
                     title="PAUSE"
@@ -687,7 +786,7 @@ const App: React.FC = () => {
                     <Pause fill="currentColor" size={16} />
                 </button>
             </div>
-            <div className="flex items-center gap-1 text-[10px]">
+            <div className="flex flex-wrap items-center gap-1 text-[10px]">
                 <button onClick={undo} disabled={!canUndo} className="px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#39ff14] hover:text-[#39ff14] disabled:opacity-40 disabled:cursor-not-allowed" title="Undo">UNDO</button>
                 <button onClick={redo} disabled={!canRedo} className="px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#39ff14] hover:text-[#39ff14] disabled:opacity-40 disabled:cursor-not-allowed" title="Redo">REDO</button>
                 <span className="w-px h-4 bg-gray-600 mx-1" />
@@ -695,236 +794,39 @@ const App: React.FC = () => {
                 <button onClick={handleLoad} className="px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#39ff14] hover:text-[#39ff14]" title="Load from browser">LOAD</button>
                 <button onClick={handleExport} className="px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#39ff14] hover:text-[#39ff14]" title="Export JSON">EXPORT</button>
                 <button onClick={handleImport} className="px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#39ff14] hover:text-[#39ff14]" title="Import JSON">IMPORT</button>
+                <span className="w-px h-4 bg-gray-600 mx-1" />
+                <button
+                    type="button"
+                    onClick={resetLayout}
+                    className="flex items-center gap-1 px-2 py-1 border border-gray-600 text-gray-400 hover:border-[#b026ff] hover:text-[#b026ff]"
+                    title="Reset window layout"
+                    aria-label="Reset window layout"
+                    data-testid="reset-layout-button"
+                >
+                    <RotateCcw size={10} /> LAYOUT
+                </button>
             </div>
         </div>
       </div>
 
-      <div className="max-w-[1400px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
-        
-        {/* Left Col: Visualizer & Sequencer */}
-        <div className="lg:col-span-8 flex flex-col gap-6 h-full min-h-0">
-            <div className="cyber-panel p-1 shrink-0 bg-black/90">
-                <Visualizer />
-            </div>
+      {/* Free-form workspace — every panel is its own movable, resizable window */}
+      <WorkspaceCanvas
+        canvasRef={canvasRef}
+        canvasSize={canvasSize}
+        layout={windowLayout}
+        order={windowOrder}
+        floating={isDesktopLayout}
+        badges={{ loops: `(${loops.length})` }}
+        panels={workspacePanels}
+        onFocusPanel={focusPanel}
+        onMovePanel={movePanel}
+        onResizePanel={resizePanel}
+        onToggleCollapsed={toggleCollapsed}
+        onToggleMaximized={toggleMaximized}
+      />
 
-            <div className="shrink-0">
-                <DrumPadGrid
-                    drumPads={song.drumPads}
-                    stepsPerPattern={song.stepsPerPattern}
-                    bpm={song.bpm}
-                    currentStep={currentStep}
-                    isPlaying={playState === PlayState.PLAYING}
-                    onAssignLoop={handleDrumPadAssign}
-                    onClearPad={handleDrumPadClear}
-                    onToggleMute={handleDrumPadToggleMute}
-                    onTriggerPad={handleDrumPadTrigger}
-                />
-            </div>
-            
-            <div className="cyber-panel flex-1 p-4 relative overflow-y-auto flex flex-col bg-black/80 min-h-[300px]">
-                <div className="flex justify-between items-center mb-4 border-b border-gray-800 pb-2">
-                    <div className="text-xs text-[#39ff14] font-bold tracking-widest flex items-center gap-2 neon-text-green">
-                        <Zap size={14} /> SEQUENCE_MATRIX
-                    </div>
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <span className="text-[10px] text-gray-500">TRACKS: {song.tracks.length}</span>
-                        <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-gray-500">STEPS:</span>
-                            {([8, 16, 32] as const).map((n) => (
-                                <button key={n} onClick={() => setSong((prev) => setStepsPerPatternMutation(prev, n))} className={`px-2 py-0.5 text-[10px] border ${song.stepsPerPattern === n ? 'border-[#39ff14] bg-[#39ff14] text-black' : 'border-gray-600 text-gray-400 hover:border-gray-500'}`}>{n}</button>
-                            ))}
-                        </div>
-                        <div className="flex items-center gap-1">
-                            <span className="text-[10px] text-gray-500">SWING:</span>
-                            <input type="range" min={0} max={100} value={song.swing} onChange={(e) => setSong((prev) => setSwingMutation(prev, Number(e.target.value)))} className="w-16 h-1.5 accent-[#b026ff]" aria-label="Swing amount" />
-                            <span className="text-[9px] text-gray-500 w-6">{song.swing}%</span>
-                        </div>
-                        <button onClick={addTrack} className="flex items-center gap-1 px-2 py-1 text-[10px] border border-[#39ff14] text-[#39ff14] hover:bg-[#39ff14] hover:text-black" title="Add track"><Plus size={10} /> ADD</button>
-                    </div>
-                </div>
-
-                <div className="space-y-3 flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                    {song.tracks.map((track) => {
-                        const isDragging = draggedTrackId === track.id;
-                        const isDropTarget = dropTargetTrackId === track.id;
-                        return (
-                        <div
-                            key={track.id}
-                            draggable
-                            onDragStart={(e) => handleDragStart(e, track.id)}
-                            onDragOver={(e) => handleDragOver(e, track.id)}
-                            onDragLeave={handleDragLeave}
-                            onDrop={(e) => handleDrop(e, track.id)}
-                            onDragEnd={handleDragEnd}
-                            className={`transition-all duration-200 p-1 rounded border-l-2 relative overflow-hidden group cursor-move ${
-                                isDragging ? 'opacity-50 scale-95' : ''
-                            } ${
-                                isDropTarget ? 'border-[#39ff14] bg-[#39ff14]/20 shadow-[0_0_15px_rgba(57,255,20,0.4)]' : ''
-                            } ${
-                                selectedTrackId === track.id ? 'border-[#b026ff] bg-[#b026ff]/5' : 'border-gray-800 hover:bg-white/5'
-                            }`}
-                        >
-                            {selectedTrackId === track.id && <div className="absolute inset-0 bg-gradient-to-r from-[#b026ff]/10 to-transparent pointer-events-none" />}
-                            <div className="flex items-center gap-2 w-full">
-                                <div className="flex items-center gap-1 shrink-0">
-                                    <button onClick={() => setTrackMuted(track.id, !track.muted)} className={`w-7 h-7 flex items-center justify-center text-[10px] font-bold border ${track.muted ? 'bg-[#ff0055]/30 border-[#ff0055] text-[#ff0055]' : 'border-gray-600 text-gray-400 hover:border-gray-500'}`} title={track.muted ? 'Unmute' : 'Mute'}>M</button>
-                                    <button onClick={() => setTrackSolo(track.id, !track.solo)} className={`w-7 h-7 flex items-center justify-center text-[10px] font-bold border ${track.solo ? 'bg-[#39ff14]/30 border-[#39ff14] text-[#39ff14]' : 'border-gray-600 text-gray-400 hover:border-gray-500'}`} title={track.solo ? 'Unsolo' : 'Solo'}>S</button>
-                                </div>
-                                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setSelectedTrackId(track.id)}>
-                                    <Sequencer
-                                        track={track}
-                                        stepsPerPattern={song.stepsPerPattern}
-                                        currentStep={currentStep}
-                                        selectedStep={selectedStep}
-                                        cancelStep={cancelStep}
-                                        onStepSelect={(step) => setSelectedStep(step)}
-                                        onStepToggle={(step) => handleStepToggle(track.id, step)}
-                                    />
-                                </div>
-                                <div className="flex items-center gap-0.5 shrink-0">
-                                    <button onClick={() => moveTrack(track.id, 'up')} disabled={song.tracks.indexOf(track) === 0} className="w-6 h-8 flex items-center justify-center border border-gray-700 text-gray-500 hover:border-[#39ff14] hover:text-[#39ff14] disabled:opacity-30" title="Move up">↑</button>
-                                    <button onClick={() => moveTrack(track.id, 'down')} disabled={song.tracks.indexOf(track) === song.tracks.length - 1} className="w-6 h-8 flex items-center justify-center border border-gray-700 text-gray-500 hover:border-[#39ff14] hover:text-[#39ff14] disabled:opacity-30" title="Move down">↓</button>
-                                    <button onClick={() => duplicateTrack(track.id)} className="w-6 h-8 flex items-center justify-center border border-gray-700 text-gray-500 hover:border-[#39ff14] hover:text-[#39ff14]" title="Duplicate"><Copy size={12} /></button>
-                                    <button onClick={() => removeTrack(track.id)} disabled={song.tracks.length <= 1} className="w-6 h-8 flex items-center justify-center border border-gray-700 text-gray-500 hover:border-[#ff0055] hover:text-[#ff0055] disabled:opacity-30" title="Remove"><Trash2 size={12} /></button>
-                                </div>
-                            </div>
-                        </div>
-                        );
-                    })}
-                </div>
-            </div>
-        </div>
-
-        {/* Right Col: Synth Controls */}
-        <div className="lg:col-span-4 h-full min-h-0 flex flex-col gap-6">
-            {/* Audio Sampler Panel */}
-            <div className="shrink-0">
-                <AudioSampler onAudioLoaded={handleAudioSamplerLoaded} preloadedAudio={samplerPreload} />
-            </div>
-            
-            {/* Synth Controls Panel */}
-            <div className="cyber-panel flex-1 p-4 flex flex-col relative bg-black/90 overflow-hidden min-h-[400px]">
-                 <div className="absolute top-0 right-0 p-2 opacity-30 pointer-events-none">
-                    <Activity size={100} className="text-[#39ff14]/10" />
-                 </div>
-
-                 <div className="mb-6 border-b border-[#b026ff]/30 pb-2 shrink-0 flex justify-between items-end">
-                    <div>
-                        <div className="text-[10px] text-gray-400 uppercase tracking-widest mb-1 flex items-center gap-2">
-                            <Sliders size={12} /> PARAMETER_CONTROL
-                        </div>
-                        <div className="text-2xl font-bold text-[#b026ff] neon-text-purple truncate glitch" data-text={selectedTrack ? selectedTrack.name : 'NULL'}>
-                            {selectedTrack ? selectedTrack.name : 'NO_SELECTION'}
-                        </div>
-                    </div>
-                    {selectedTrack && (
-                        <button 
-                            onClick={handleTriggerNote}
-                            className="mb-1 px-3 py-1 bg-[#b026ff]/20 border border-[#b026ff] text-[#b026ff] text-[10px] font-bold uppercase hover:bg-[#b026ff] hover:text-black transition-colors flex items-center gap-2 shadow-[0_0_10px_rgba(176,38,255,0.3)] hover:shadow-[0_0_15px_rgba(176,38,255,0.6)]"
-                        >
-                            <Zap size={10} /> AUDITION
-                        </button>
-                    )}
-                 </div>
-
-                 {selectedTrack && (
-                     <div className="space-y-6 overflow-y-auto pr-2 custom-scrollbar flex-1 pb-4">
-                        <div className="bg-black/40 p-4 rounded border border-gray-800 relative group hover:border-[#b026ff]/50 transition-colors">
-                            <div className="absolute -top-2 left-3 bg-black px-1 text-[10px] text-[#b026ff] uppercase tracking-wider font-bold">Track Mix</div>
-                            <div className="flex flex-wrap justify-between mt-2">
-                                <Knob label="VOL" value={selectedTrack.volume} min={0} max={2} onChange={(v) => setTrackVolume(selectedTrack.id, v)} color="text-[#b026ff]" />
-                                <Knob label="PAN" value={selectedTrack.pan} min={-1} max={1} onChange={(v) => setTrackPan(selectedTrack.id, v)} color="text-[#b026ff]" />
-                            </div>
-                        </div>
-                        {selectedTrack.type !== 'audio' && (
-                        <>
-                        <div className="bg-black/40 p-4 rounded border border-gray-800 relative group hover:border-[#39ff14]/50 transition-colors">
-                            <div className="absolute -top-2 left-3 bg-black px-1 text-[10px] text-[#39ff14] uppercase tracking-wider font-bold">Envelope (ADSR)</div>
-                            <div className="flex flex-wrap justify-between mt-2">
-                                <Knob label="ATK" value={selectedTrack.params.attack} min={0.01} max={2} onChange={(v) => updateTrackParam(selectedTrack.id, 'attack', v)} />
-                                <Knob label="DEC" value={selectedTrack.params.decay} min={0.01} max={2} onChange={(v) => updateTrackParam(selectedTrack.id, 'decay', v)} />
-                                <Knob label="SUS" value={selectedTrack.params.sustain} min={0} max={1} onChange={(v) => updateTrackParam(selectedTrack.id, 'sustain', v)} />
-                                <Knob label="REL" value={selectedTrack.params.release} min={0.01} max={3} onChange={(v) => updateTrackParam(selectedTrack.id, 'release', v)} />
-                            </div>
-                        </div>
-
-                        <div className="bg-black/40 p-4 rounded border border-gray-800 relative group hover:border-[#b026ff]/50 transition-colors">
-                            <div className="absolute -top-2 left-3 bg-black px-1 text-[10px] text-[#b026ff] uppercase tracking-wider font-bold">Filter & Amp</div>
-                            <div className="flex flex-wrap justify-between mt-2">
-                                <Knob 
-                                    label="CUTOFF" 
-                                    value={selectedTrack.params.filterCutoff} 
-                                    min={20} max={10000} step={10}
-                                    color="text-[#b026ff]"
-                                    onChange={(v) => updateTrackParam(selectedTrack.id, 'filterCutoff', v)} 
-                                />
-                                <Knob 
-                                    label="RES" 
-                                    value={selectedTrack.params.filterRes} 
-                                    min={0} max={20} 
-                                    color="text-[#b026ff]"
-                                    onChange={(v) => updateTrackParam(selectedTrack.id, 'filterRes', v)} 
-                                />
-                                <Knob 
-                                    label="GAIN" 
-                                    value={selectedTrack.params.gain} 
-                                    min={0} max={1} 
-                                    color="text-[#ff0055]"
-                                    onChange={(v) => updateTrackParam(selectedTrack.id, 'gain', v)} 
-                                />
-                            </div>
-                        </div>
-
-                        <div className="bg-black/40 p-4 rounded border border-gray-800 relative">
-                             <div className="absolute -top-2 left-3 bg-black px-1 text-[10px] text-gray-400 uppercase tracking-wider font-bold">Oscillator Type</div>
-                             <div className="grid grid-cols-2 gap-2 mt-2">
-                                 {['sine', 'square', 'sawtooth', 'triangle'].map((type) => (
-                                     <button
-                                        key={type}
-                                        onClick={() => {
-                                            const next = setTrackWaveformMutation(song, selectedTrack.id, type as Track['params']['waveform']);
-                                            if (!next) return;
-                                            setSong(() => next);
-                                            const tIdx = next.tracks.findIndex((t) => t.id === selectedTrack.id);
-                                            if (tIdx !== -1) audioEngine.updateTrackParams(tIdx, next.tracks[tIdx].params);
-                                        }}
-                                        className={`
-                                            py-2 text-[10px] uppercase font-bold border transition-all duration-200
-                                            ${selectedTrack.params.waveform === type
-                                                ? 'bg-[#39ff14] text-black border-[#39ff14] shadow-[0_0_10px_#39ff14]'
-                                                : 'text-gray-400 border-gray-800 hover:border-gray-600 hover:text-white bg-black/50'
-                                            }
-                                        `}
-                                     >
-                                         {type}
-                                     </button>
-                                 ))}
-                             </div>
-                        </div>
-                        </>
-                        )}
-                     </div>
-                 )}
-            </div>
-        </div>
-      </div>
-      
-      {/* Loop Library Section */}
-      <div className="max-w-[1400px] w-full mx-auto mt-6">
-        <LoopLibrary 
-          loops={loops} 
-          onDeleteLoop={handleDeleteLoop}
-          onDragStart={handleLoopDragStart}
-        />
-      </div>
-
-      {/* HuggingFace Creative Generator — text & image (separate from Replicate audio) */}
-      <div className="max-w-[1400px] w-full mx-auto mt-6">
-        <HFGenerator />
-      </div>
-      
       {/* Footer Decoration */}
-      <div className="fixed bottom-2 right-4 text-[9px] text-gray-600 font-mono hidden md:block z-50">
+      <div className="fixed bottom-2 right-4 text-[9px] text-gray-600 font-mono hidden md:block z-50 pointer-events-none">
         SYSTEM_STATUS: OPERATIONAL :: MEMORY: 64TB :: IRKEN_EMPIRE_V2.0
       </div>
 

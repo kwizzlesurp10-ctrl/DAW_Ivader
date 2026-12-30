@@ -17,6 +17,15 @@
 4. **Persistence**: `storageService` loads/saves JSON to localStorage and parses with `parseSongResponse` (Zod). Export/import use the same schema.
 5. **Music generation**: User types prompt → Generate → `textToAudioService.generateAudioFromText()` → POST `/api/generate-audio` → Replicate Stable Audio 2.5 → `createGeneratedAudioTrack()` → new audio track appended.
 
+## Free-form workspace (window manager)
+
+The DAW workspace is a set of floating windows rather than a fixed grid, so panels never fight for space.
+
+- **Model** (`lib/windowLayout.ts`): `PANEL_IDS` lists every window; each has a `WindowState` (`x`, `y`, `w`, `h`, `collapsed`, `maximized`) and per-panel `PANEL_BOUNDS` minimum sizes. Pure helpers tile the default layout (`createDefaultLayout`), snap to an 8px grid, and clamp windows inside the canvas (`moveWindowState`, `resizeWindowState`, `clampWindowState`). Layouts are persisted to `localStorage` under `daw_window_layout_v1` and re-validated with Zod on load (`parseStoredLayout`, `reconcileLayout`).
+- **State** (`hooks/useWindowLayout.ts`): owns the layout + stacking order, restores the stored arrangement once the canvas is measured, re-clamps on viewport changes, debounces persistence, and exposes `movePanel`, `resizePanel`, `toggleCollapsed`, `toggleMaximized`, `focusPanel`, `resetLayout`.
+- **Rendering** (`components/WorkspaceCanvas.tsx`, `components/FloatingWindow.tsx`, `components/panelMeta.tsx`): `App` builds a `panels: Record<PanelId, ReactNode>` map; `WorkspaceCanvas` renders one `FloatingWindow` per id with its title, icon and accent. `FloatingWindow` handles pointer drag/resize (with pointer capture and try/catch fallback), keyboard move/resize (arrows, Shift+arrows, Enter), double-click maximize, z-order (last focused on top, maximized above all) and a stacked, non-draggable fallback for screens under 1024px.
+- **Panel views** are content-only (no outer `cyber-panel` or duplicate title); the window chrome supplies the frame and title bar.
+
 ## Music generation (text-to-audio)
 
 End-to-end flow:

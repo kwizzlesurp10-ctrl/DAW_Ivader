@@ -63,19 +63,22 @@ export const Visualizer: React.FC = () => {
 
     render();
 
-    const resizeObserver = new ResizeObserver(() => {
+    const measureCanvas = () => {
       const el = containerRef.current;
-      const canvas = canvasRef.current;
-      if (!el || !canvas) return;
+      const target = canvasRef.current;
+      if (!el || !target) return;
       const rect = el.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
-      const w = Math.floor(rect.width * dpr);
-      const h = Math.floor(128 * dpr);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+      const w = Math.max(1, Math.floor(rect.width * dpr));
+      const h = Math.max(1, Math.floor(rect.height * dpr));
+      if (target.width !== w || target.height !== h) {
+        target.width = w;
+        target.height = h;
       }
-    });
+    };
+
+    const resizeObserver = new ResizeObserver(measureCanvas);
+    measureCanvas();
     if (containerRef.current) resizeObserver.observe(containerRef.current);
 
     return () => {
@@ -85,8 +88,8 @@ export const Visualizer: React.FC = () => {
   }, []);
 
   return (
-    <div ref={containerRef} className="w-full h-32 relative overflow-hidden bg-black/50">
-      <div className="absolute top-1 left-2 text-[9px] text-[#39ff14] z-10 font-bold bg-black/80 px-1 border border-[#39ff14]/30">VISUAL_FEED_v9.2</div>
+    <div ref={containerRef} className="w-full h-full relative overflow-hidden bg-black/50">
+      <div className="absolute top-1 left-2 text-[9px] text-[#39ff14] z-10 font-bold bg-black/80 px-1 border border-[#39ff14]/30">SPECTRUM_v9.2</div>
       {/* Grid overlay on top of canvas for retro feel */}
       <div className="absolute inset-0 z-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHBhdGggZD0iTTEwIDBMMCAwIDAgMTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0icmdiYSg1NywgMjU1LCAyMCwgMC4xKSIgc3Ryb2tlLXdpZHRoPSIxIi8+PC9zdmc+')] pointer-events-none opacity-50"></div>
       

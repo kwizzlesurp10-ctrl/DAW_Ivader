@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Music, Trash2, Play, Square } from 'lucide-react';
+import { Trash2, Play, Square } from 'lucide-react';
 
 export interface MusicLoop {
   id: string;
@@ -61,10 +61,7 @@ export const LoopLibrary: React.FC<LoopLibraryProps> = ({ loops, onDeleteLoop, o
 
   if (loops.length === 0) {
     return (
-      <div className="cyber-panel p-4 bg-black/80 border border-gray-800">
-        <div className="text-xs text-[#b026ff] font-bold tracking-widest mb-3 flex items-center gap-2">
-          <Music size={14} /> LOOP_LIBRARY
-        </div>
+      <div className="flex h-full min-h-0 flex-col">
         <div className="text-center py-8 text-gray-600 text-sm">
           <p>No loops generated yet.</p>
           <p className="text-xs mt-2">Use the Generate button to create music loops.</p>
@@ -74,13 +71,8 @@ export const LoopLibrary: React.FC<LoopLibraryProps> = ({ loops, onDeleteLoop, o
   }
 
   return (
-    <div className="cyber-panel p-4 bg-black/80 border border-gray-800">
-      <div className="text-xs text-[#b026ff] font-bold tracking-widest mb-3 flex items-center gap-2">
-        <Music size={14} /> LOOP_LIBRARY
-        <span className="text-gray-600 font-normal">({loops.length})</span>
-      </div>
-
-      <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex flex-col gap-2 flex-1 min-h-0 overflow-y-auto pr-1 custom-scrollbar">
         {loops.map((loop) => {
           const isPlaying = playingId === loop.id;
           const isFresh = Date.now() - loop.createdAt < FRESH_MS;
@@ -146,7 +138,7 @@ export const LoopLibrary: React.FC<LoopLibraryProps> = ({ loops, onDeleteLoop, o
         })}
       </div>
 
-      <p className="text-[10px] text-gray-700 mt-3">
+      <p className="text-[10px] text-gray-700 mt-3 shrink-0">
         ▶ Preview &bull; Drag onto drum pads or sequencer tracks
       </p>
     </div>

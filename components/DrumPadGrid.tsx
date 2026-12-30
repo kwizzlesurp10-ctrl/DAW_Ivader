@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutGrid, X, Volume2, VolumeX } from 'lucide-react';
+import { X, Volume2, VolumeX } from 'lucide-react';
 import type { DrumPadSlot } from '../types';
 import { DRUM_PAD_COUNT } from '../types';
 import type { MusicLoop } from './LoopLibrary';
@@ -58,20 +58,13 @@ export const DrumPadGrid: React.FC<DrumPadGridProps> = ({
   const slots = drumPads.slice(0, DRUM_PAD_COUNT);
 
   return (
-    <div className="cyber-panel p-4 bg-black/80 border border-gray-800">
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
-        <div>
-          <div className="text-xs text-[#39ff14] font-bold tracking-widest flex items-center gap-2 mb-1">
-            <LayoutGrid size={14} aria-hidden /> DRUM_PAD_RACK
-          </div>
-          <p className="text-[11px] text-gray-500 max-w-xl leading-relaxed">
-            Drag loops from the library onto pads. On play, clips retrigger together on each pattern downbeat—locked to{' '}
-            <span className="text-gray-400">{bpm} BPM</span> (about {patternSeconds.toFixed(2)}s per {stepsPerPattern}-step pattern).
-          </p>
-        </div>
-      </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <p className="text-[11px] text-gray-500 max-w-xl leading-relaxed mb-3 shrink-0">
+        Drag loops from the library onto pads. On play, clips retrigger together on each pattern downbeat—locked to{' '}
+        <span className="text-gray-400">{bpm} BPM</span> (about {patternSeconds.toFixed(2)}s per {stepsPerPattern}-step pattern).
+      </p>
 
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
+      <div className="grid grid-cols-4 content-start gap-2 sm:gap-3 flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
         {slots.map((pad, index) => {
           const filled = Boolean(pad.audioUrl);
           const isDownbeatFlash = isPlaying && currentStep === 0;

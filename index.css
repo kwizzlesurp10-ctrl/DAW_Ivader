@@ -200,3 +200,93 @@ body {
 .clip-slant-left {
   clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%, 0 30%);
 }
+
+/* --- FREE-FORM WINDOW WORKSPACE --- */
+.cyber-window {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  will-change: transform;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.cyber-window--floating {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.cyber-window--active {
+  box-shadow: 0 0 18px rgba(57, 255, 20, 0.22), 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+
+.cyber-window--interacting {
+  transition: none;
+}
+
+.window-bar {
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+
+.window-bar:focus-visible {
+  outline: 1px solid var(--zim-green);
+  outline-offset: -1px;
+}
+
+.window-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: #6b7280;
+  border: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.window-btn:hover {
+  color: var(--zim-green);
+  border-color: rgba(57, 255, 20, 0.4);
+  background: rgba(57, 255, 20, 0.08);
+}
+
+.window-btn:focus-visible {
+  outline: 1px solid var(--zim-green);
+  outline-offset: 1px;
+}
+
+.window-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  z-index: 2;
+  background: linear-gradient(
+    135deg,
+    transparent 0 55%,
+    rgba(57, 255, 20, 0.55) 55% 62%,
+    transparent 62% 70%,
+    rgba(57, 255, 20, 0.45) 70% 77%,
+    transparent 77% 85%,
+    rgba(57, 255, 20, 0.35) 85% 92%,
+    transparent 92%
+  );
+}
+
+.window-grip:hover {
+  background: linear-gradient(
+    135deg,
+    transparent 0 55%,
+    var(--zim-green) 55% 62%,
+    transparent 62% 70%,
+    var(--zim-green) 70% 77%,
+    transparent 77% 85%,
+    var(--zim-green) 85% 92%,
+    transparent 92%
+  );
+}
