@@ -12,6 +12,7 @@ View in AI Studio: https://ai.studio/apps/drive/192C7PIV_QPpDtFu0SvAQfXqq0dFpmYq
 
 ## Features
 
+- **Free-form workspace**: every panel (visualiser, sequencer, drum pads, sampler, parameter control, loop library, creative engine) is its own window — drag the title bar to move, drag the corner to resize, minimize/maximize it, or double-click the title bar. Arrangements snap to an 8px grid, survive reloads, and reset with **LAYOUT**. Narrow screens stack the panels instead.
 - **Sequencer**: 8/16/32-step grid, click steps to add/remove notes, per-track mute/solo
 - **Tracks**: Add, remove, duplicate, reorder; synth/bass/drums + **audio** (generated clips); per-track volume, pan, ADSR, filter, waveform
 - **Playback**: Play / Pause / Stop, BPM 1–999, swing 0–100%, optional metronome, master volume

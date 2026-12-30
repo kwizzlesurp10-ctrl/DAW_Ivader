@@ -30,12 +30,12 @@ describe('LoopLibrary', () => {
     expect(screen.getByText(/No loops generated yet/i)).toBeDefined();
   });
 
-  it('renders loop list with correct count', () => {
+  it('renders one entry per loop', () => {
     const onDeleteLoop = vi.fn();
     const onDragStart = vi.fn();
     render(<LoopLibrary loops={mockLoops} onDeleteLoop={onDeleteLoop} onDragStart={onDragStart} />);
     
-    expect(screen.getByText('(2)')).toBeDefined();
+    expect(screen.getAllByTitle('Preview loop')).toHaveLength(2);
     expect(screen.getByText('Loop 1')).toBeDefined();
     expect(screen.getByText('Loop 2')).toBeDefined();
   });

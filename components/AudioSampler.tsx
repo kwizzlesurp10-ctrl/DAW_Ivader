@@ -214,14 +214,7 @@ export const AudioSampler: React.FC<AudioSamplerProps> = ({ onAudioLoaded, prelo
   };
 
   return (
-    <div className="cyber-panel p-4 bg-black/80">
-      <div className="flex items-center gap-2 mb-4 border-b border-gray-800 pb-2">
-        <Upload size={14} className="text-[#39ff14]" />
-        <h3 className="text-xs text-[#39ff14] font-bold tracking-widest neon-text-green">
-          AUDIO_SAMPLER
-        </h3>
-      </div>
-
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto pr-1 custom-scrollbar">
       {/* Drag & Drop / Upload Area */}
       <div
         onDragOver={handleDragOver}

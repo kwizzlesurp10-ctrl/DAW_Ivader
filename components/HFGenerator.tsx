@@ -46,18 +46,7 @@ export const HFGenerator: React.FC = () => {
   };
 
   return (
-    <div className="cyber-panel p-4 flex flex-col gap-3 bg-black/90">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-[#ff0055]/30 pb-2">
-        <div className="text-[10px] text-[#ff0055] font-bold tracking-widest flex items-center gap-2">
-          <Sparkles size={12} /> /// HF_CREATIVE_ENGINE
-        </div>
-        <div className="flex gap-1">
-          <div className="w-2 h-2 bg-[#ff0055] rounded-full animate-pulse" />
-          <div className="w-2 h-2 bg-[#b026ff] rounded-full" />
-        </div>
-      </div>
-
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto pr-1 custom-scrollbar">
       {/* Mode toggle */}
       <div className="flex gap-1">
         <button
