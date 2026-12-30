@@ -9,19 +9,9 @@ npx vercel login    # First time only
 npx vercel --prod
 ```
 
-## Automatic Deploy via GitHub Actions
+## Automatic Deploy via Vercel Git Integration
 
-The repository includes `.github/workflows/deploy.yml` which automatically runs tests, builds, and deploys to Vercel production on every push to `main` or `master`.
-
-**One-time setup — add these secrets in GitHub → Settings → Secrets → Actions:**
-
-| Secret | How to get it |
-|--------|---------------|
-| `VERCEL_TOKEN` | [vercel.com/account/tokens](https://vercel.com/account/tokens) |
-| `VERCEL_ORG_ID` | Run `vercel env pull` locally and check `.vercel/project.json`, or find it in Vercel Dashboard → Settings |
-| `VERCEL_PROJECT_ID` | Same as above |
-
-After adding the secrets, any push to `main` will trigger a production deployment automatically.
+The Vercel project `daw-ivader` is linked to this GitHub repository, so every push to `main` triggers a production deployment automatically and pull requests get preview deployments. No GitHub Actions secrets are required.
 
 ## Environment Variables
 
@@ -54,11 +44,7 @@ Set `REPLICATE_API_TOKEN` to enable audio generation. Redeploy after adding env 
   - `REPLICATE_API_TOKEN` — **Required** for audio generation
   - `OPEN_ROUTER_API_KEY` — Optional, for AI song structure
 - [ ] **Do NOT set** `VITE_AUDIO_MOCK` or `VITE_SIMULATE_AUDIO` in production
-- [ ] **Add GitHub Actions secrets** (for CI/CD deploy):
-  - `VERCEL_TOKEN`
-  - `VERCEL_ORG_ID`
-  - `VERCEL_PROJECT_ID`
-- [ ] **Deploy** — `npx vercel --prod` or push to `main` for automatic deploy
+- [ ] **Deploy** — `npx vercel --prod` or push to `main` for automatic deploy via the Vercel Git integration
 - [ ] **Verify** — App loads at deployed URL; test Generate flow end-to-end
 - [ ] **Custom domain** (optional) — Add domain in Vercel Dashboard → Domains, configure DNS
 
