@@ -14,7 +14,7 @@
  * Image model: black-forest-labs/FLUX.1-schnell    (text-to-image)
  */
 
-import { parseHfGenerateRequest } from '../schemas/hfGenerateSchema';
+import { parseHfGenerateRequest } from '../schemas/hfGenerateSchema.js';
 
 // ---------------------------------------------------------------------------
 // Models
@@ -59,7 +59,7 @@ function jsonResponse(obj: Record<string, unknown>, status: number): Response {
 // Handler
 // ---------------------------------------------------------------------------
 
-export default async function handler(request: Request): Promise<Response> {
+async function handler(request: Request): Promise<Response> {
   if (!request || typeof request !== 'object') {
     return jsonResponse({ error: 'Invalid request' }, 500);
   }
@@ -71,6 +71,9 @@ export default async function handler(request: Request): Promise<Response> {
     return jsonResponse({ error: `Internal error: ${message}` }, 500);
   }
 }
+
+// Use the web Request/Response API rather than the Node.js (req, res) signature.
+export default { fetch: handler };
 
 async function handleRequest(request: Request): Promise<Response> {
   if (request.method === 'OPTIONS') {

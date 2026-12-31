@@ -19,7 +19,7 @@ describe.skipIf(!HAS_TOKEN)('E2E: Music generation with real Replicate API', () 
   beforeAll(async () => {
     // Dynamic import — no Replicate mock in this file, so the real SDK is used.
     const mod = await import('../api/generate-audio');
-    handler = mod.default;
+    handler = mod.default.fetch;
   });
 
   it(
