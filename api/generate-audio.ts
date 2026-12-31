@@ -5,7 +5,7 @@ import {
   GENERATE_AUDIO_DURATION_MAX,
   GENERATE_AUDIO_DURATION_DEFAULT,
   GENERATE_AUDIO_PROMPT_MAX_LENGTH,
-} from '../schemas/generateAudioSchema';
+} from '../schemas/generateAudioSchema.js';
 
 /** Stability AI Stable Audio 2.5 model on Replicate. */
 const STABLE_AUDIO_MODEL = 'stability-ai/stable-audio-2.5';
