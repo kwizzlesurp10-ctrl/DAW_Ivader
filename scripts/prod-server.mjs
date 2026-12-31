@@ -23,7 +23,7 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 let generateAudioHandler;
 try {
   const mod = await import(join(DIST_DIR, 'api', 'generate-audio.mjs'));
-  generateAudioHandler = mod.default;
+  generateAudioHandler = mod.default.fetch;
   console.log('[prod-server] API handler loaded: /api/generate-audio');
 } catch (err) {
   console.warn('[prod-server] Warning: could not load API handler.', err.message);

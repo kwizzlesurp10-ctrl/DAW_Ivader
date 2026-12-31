@@ -13,7 +13,7 @@ describe('api/hf-generate (HuggingFace text + image generation)', () => {
     vi.resetModules();
     process.env.HUGGINGFACE_API_TOKEN = 'hf-test-token';
     const mod = await import('./hf-generate');
-    handler = mod.default;
+    handler = mod.default.fetch;
   });
 
   afterEach(() => {
@@ -75,7 +75,7 @@ describe('api/hf-generate (HuggingFace text + image generation)', () => {
       delete process.env.HUGGINGFACE_API_TOKEN;
       vi.resetModules();
       const mod = await import('./hf-generate');
-      const h = mod.default;
+      const h = mod.default.fetch;
       const res = await h(
         new Request('https://example.com/api/hf-generate', {
           method: 'POST',
